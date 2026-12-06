@@ -57,11 +57,6 @@ py -3.13 -B scripts/validate.py --online
 
 # 4. 本地预览生成 dist/index.json
 py -3.13 -B scripts/build_index.py
-
-# 5. 运行注册表单元测试（17 项全用例，附 VNFORGE_SOURCE 与 VNFORGE_PSB_ZIP 可启用真实客户端联调）
-$env:VNFORGE_SOURCE = 'E:/Project/VNForge'
-$env:VNFORGE_PSB_ZIP = 'E:/Project/vnforge-psb-emote/dist/psb-emote-v0.1.1.zip'
-py -3.13 -B tests/test_registry.py -v
 ```
 
 ## 维护者 GitHub 配置提示
