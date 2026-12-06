@@ -1,53 +1,70 @@
-# VNForge 插件注册表
+# VNForge-registry
 
-本仓库保存插件清单和市场索引。作者在自己的 Release 或公开 HTTPS 站点托管 ZIP。VNForge 的默认索引地址为：
+VNForge 去中心化插件市场注册表，仅托管各插件的元数据清单 `manifests/<id>.json` 与聚合索引 `dist/index.json`，插件压缩包由作者自行托管
+
+默认市场索引地址：
 
 ```text
 https://raw.githubusercontent.com/KaffuAlcaid/VNForge-registry/main/dist/index.json
 ```
 
-## 提交插件
+## 仓库结构
 
-1. 在作者仓库运行 VNForge MDK 的 `--plugin-verify`，将生成的原始 ZIP 上传到对应版本的 Release。MDK 会输出实际字节数、SHA-256 和注册表记录。不要使用平台自动打包的源码 ZIP。
-2. 参照 [psb-emote.json](manifests/psb-emote.json)，把 MDK 记录保存为 `manifests/<id>.json`，补齐作者、主页、许可证、标签和变更说明。新投稿使用 `community`。更新时只追加版本；版本、地址、摘要、字节数、最低 API 和变更说明一经合并即冻结。
-3. 提交只改清单的 PR，可同时提交多个插件。维护者核对作者身份、代码来源、二进制分发许可及发布位置。审核通过后合并，索引由 CI 生成。作者不提交 ZIP，也不编辑 `dist/index.json`。
+| 路径 | 用途 |
+| --- | --- |
+| `manifests/<id>.json` | 插件清单文件，文件名（不含 `.json`）必须与清单内 `id` 一致 |
+| `dist/index.json` | 由 `main` 分支 CI 自动生成的市场索引，禁止人工提交修改 |
+| `scripts/validate.py` | 校验清单 Schema、PR 权限策略、历史不可变性及离线/在线 ZIP 包一致性 |
+| `scripts/build_index.py` | 确定性聚合生成 `dist/index.json`（按 `id` 升序、版本降序、UTF-8 无 BOM、LF） |
+| `scripts/packages.py` | SSRF 防护下载器与 ZIP 安全扫描（大小、CRC、路径穿越、入口清单校验） |
+| `.github/workflows/` | PR 自动审查（`review.yml`）与合并后自动索引发布（`publish.yml`） |
 
-ID 使用 2 至 64 个小写 ASCII 字母、数字、下划线或连字符，首字符为字母或数字，排除 Windows 设备名。版本遵循 MDK 格式；客户端按数字段降序比较，不能有两个比较结果相同的版本。最低 API 写作 `主版本.次版本`，允许为未来宿主发布；客户端负责判断能否安装。每个版本必须显式填写清单中的六个字段，`changelog` 可为空字符串。
+## 插件投稿流程
 
-## 本地验证
+1. 在插件仓库运行 `py -3.13 VNForge.py --plugin-verify <插件目录>`，生成原始 ZIP 并取得字节数、SHA-256 与初始 JSON 记录
+2. 将该原始 ZIP 上传至公开 HTTPS Release 页面（禁止使用平台自动打包的源码压缩包）
+3. 参照 [manifests/psb-emote.json](manifests/psb-emote.json) 新增或更新 `manifests/<id>.json` 并提交 Pull Request（作者严禁附带二进制包或改动 `dist/index.json`）
 
-在仓库根目录运行；注册表脚本和常规测试只需 Python 3.13 标准库。在 Linux 上用 `python3.13` 替代 `py -3.13`。
+### 清单字段约束
+
+| 字段 | 规则与说明 |
+| --- | --- |
+| `id` | 2–64 位小写 ASCII 字母、数字、下划线或连字符，首字符为字母或数字，排除 Windows 保留设备名 |
+| `runtime` | 仅支持 `"python"` 或 `"bridge"`，须与目标 ZIP 内 `plugin.json` 完全一致 |
+| `trust_tier` | 社区 PR 仅可填写 `"community"`，`"verified"` 与 `"official"` 仅允许仓库维护者通过本仓同源 PR 变更 |
+| `versions[]` | 必填 `version`、`min_api`、`download_url`、`sha256`（64 位小写 hex）、`size`（精确字节数）与 `changelog`。同一版本合并后即冻结不可更改 |
+| `dist/index.json` | 顶层 `{"schema": 1, "plugins": [...]}`，总上限 16 MiB，单个插件 ZIP 上限 256 MiB |
+
+## 安全校验机制
+
+- **PR 隔离检查**：`review.yml` 固定运行目标基线（`main`）中的校验脚本，只读分析候选合并 Git 对象，不检出也不执行 PR 内任何代码。非同源维护者不得触碰 `.github/`、`scripts/`、受保护记录或 `dist/index.json`
+- **网络与安装包防护**：在线校验仅允许公网 DNS 解析后的 HTTPS 443 直连与原主机名 TLS 验证，拒绝内网/保留 IP（防 SSRF），流式统计真实字节数与 SHA-256（ZIP ≤ 256 MiB、展开总量 ≤ 512 MiB、文件数 ≤ 8192），阻断 Zip Slip 路径穿越、符号链接及 Windows 大小写重名冲突
+- **包内一致性核验**：校验包内 `plugin.json`（仅允许根目录或唯一顶层目录下）的 `id`、`version`、`runtime`、`min_api` 以及入口文件存在性，全部匹配才允许通过
+
+## 本地验证命令
+
+日常校验仅依赖 Python 3.13 标准库：
 
 ```powershell
+# 1. 静态检查 manifests/ 格式与约束
 py -3.13 -B scripts/validate.py
+
+# 2. 结合本地 ZIP 目录校验摘要与包内结构（包命名：<id>-v<version>.zip）
 py -3.13 -B scripts/validate.py --packages E:/Project/vnforge-psb-emote/dist
+
+# 3. 联网下载真实 download_url 做全量在线校验
 py -3.13 -B scripts/validate.py --online
+
+# 4. 本地预览生成 dist/index.json
 py -3.13 -B scripts/build_index.py
-py -3.13 -B -m unittest discover -s tests -v
-```
 
-第一条只查清单。第二条从指定目录读取每个版本的 `<id>-v<version>.zip`，缺包即失败。第三条直接下载远端资产，404、网络错误或字节不符都会失败。给校验器附加 `--base <基线提交> --head <候选合并提交>` 时，按 Git 对象审查差异、检查整个候选索引，并校验所有变动清单里的每个版本；工作目录中未提交的文件不能替代候选内容。构建命令只做静态校验，生成本地预览，不能作为在线校验通过的证据。
-
-要复现实机安装测试，在装有 VNForge 自身依赖的 Python 3.13 环境中运行：
-
-```powershell
+# 5. 运行注册表单元测试（17 项全用例，附 VNFORGE_SOURCE 与 VNFORGE_PSB_ZIP 可启用真实客户端联调）
 $env:VNFORGE_SOURCE = 'E:/Project/VNForge'
 $env:VNFORGE_PSB_ZIP = 'E:/Project/vnforge-psb-emote/dist/psb-emote-v0.1.1.zip'
-py -3.13 -B -m unittest discover -s tests -v
+py -3.13 -B tests/test_registry.py -v
 ```
 
-测试先用真实客户端打开生成的索引，再仅在临时索引中替换下载地址为原始本地 ZIP 的文件 URI。安装目录和设置目录都指向临时位置；测试检查兼容排序、已启用的解码器，以及摘要错误时原安装保持完整。常规 CI 没有这两个外部仓库，会明确跳过该项。
+## 维护者 GitHub 配置提示
 
-## 审核和发布
-
-[PR 工作流](.github/workflows/review.yml) 运行目标基线的脚本，仅读取候选合并的 Git 对象，不检出 PR 代码，不导入或运行插件。它核对合并提交的两个父提交，以 PR 作者账号及来源仓库判断维护者身份，不使用提交作者、PR 标签或重跑者身份。社区 PR 只能改清单，不能改受保护等级的记录。现有记录的作者、主页及新包的发布位置发生变化时需要维护者审查；GitHub Release 按所有者和仓库区分，其他 HTTPS 托管只接受原地址中版本号的替换，不能仅凭共享 CDN 域名认定发布者。只有注册表所有者从本仓库发起的 PR 能标记 `verified` 或 `official`。维护者同样不能通过投稿改写历史或手填索引。
-
-下载限公开 DNS 名称的 HTTPS 443 端口，忽略环境代理，不带凭据。每次跳转均重新检查地址，最多五次；连接直接使用已检查的公网 IP，TLS 验证原主机名。流式检查实际大小和 SHA-256。ZIP 上限 256 MiB，展开总量上限 512 MiB、最多 8192 项，支持常规 Stored/Deflate 包。检查所有文件的 CRC、路径、Windows 名称冲突和入口文件，不解压执行。包内仅接受根目录或单一顶层目录的 `plugin.json`，其 `id/version/runtime/min_api` 必须逐项匹配。校验能发现发布后换包，不能证明作者首次提交的程序行为安全。
-
-[发布工作流](.github/workflows/publish.yml) 在 `main` 更新或手动运行时重新验证全部远端资产。全部成功后，独立作业只提交 `dist/index.json`；内容相同时不提交，不强推。索引按 ID 排序，版本按宿主规则降序，固定键序、两空格缩进、UTF-8 无 BOM、LF 换行，最大 16 MiB。首次推送源码时不带本地预览。作者仓上传 Release 不会触发另一个仓库的工作流；上传后在注册表 Actions 中运行 **Publish registry index → Run workflow → main**，或等下一次合并。
-
-首次启用 GitHub 时：
-
-1. 开启 Actions。普通仓库可用工作流的 `GITHUB_TOKEN` 写状态和生成索引。要强制 PR 审查并允许自动提交，在注册表安装专用 GitHub App，仅授予本仓库 Contents 和 Commit statuses 的写权限。在 `registry-publication` 环境配置变量 `REGISTRY_APP_ID` 和秘密 `REGISTRY_APP_PRIVATE_KEY`，限制环境仅服务 `main`。报告作业只请求状态权限；发布作业只请求内容权限。
-2. 在 `main` 的规则集中要求 PR、维护者审查、新提交撤销旧批准、分支与基线同步；禁止强推和删除。将 `registry/validated` 设为必需状态，指定专用 App 为唯一认可的报告来源。首次可先用正常 PR 产生一次状态供选择。仅给该 App 绕过生成索引所需的推送限制；单给 `contents: write` 不会绕过分支保护。
-3. 远端资产必须公开且与记录逐字节一致。在线校验失败时，不会创建或覆盖公开索引。若发布期间 `main` 已前进，旧提交无法快进推送，由新基线重新验证和发布。
+- 仓库启用 GitHub Actions。若需强制 PR 审查保护分支的同时允许工作流自动提交 `dist/index.json`，可在 `registry-publication` 环境配置专用 GitHub App（仅授予本仓 `Contents` 与 `Commit statuses` 写权限，变量 `REGISTRY_APP_ID` 与密钥 `REGISTRY_APP_PRIVATE_KEY`），并将 `registry/validated` 设为 `main` 分支必需状态检查
+- 若作者先合并 PR 或先上传 Release 后需要补触发索引生成，可在 Actions 中手动运行 **Publish registry index → `main`**
