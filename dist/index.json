@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "psb-emote",
+      "name": "E-mote / PSB 立绘解码器",
+      "author": "psb-emote contributors",
+      "description": "从 PSB 部件、PIMG 图层及 Unity 资源生成可编辑立绘。",
+      "homepage": "https://github.com/KaffuAlcaid/vnforge-psb-emote",
+      "license": "CC-BY-NC-SA-4.0",
+      "runtime": "bridge",
+      "trust_tier": "community",
+      "tags": [
+        "立绘",
+        "PSB",
+        "E-mote",
+        "Unity"
+      ],
+      "versions": [
+        {
+          "version": "0.1.1",
+          "min_api": "1.0",
+          "download_url": "https://github.com/KaffuAlcaid/vnforge-psb-emote/releases/download/v0.1.1/psb-emote-v0.1.1.zip",
+          "sha256": "750c2f401560a4bb72ec9e87ff8f2d75d7ea795ba23001bb28d226c00bb4ec40",
+          "size": 33491991,
+          "changelog": "修复 Unity 同名图集匹配，按容器路径区分角色与服装，支持读取省略类型树的资源。"
+        }
+      ]
+    }
+  ]
+}
