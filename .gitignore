@@ -1,0 +1,6 @@
+__pycache__/
+*.[pP][yY][cCoO]
+*.[zZ][iI][pP]
+*.[eE][xX][eE]
+*.[dD][lL][lL]
+/dist/index.json
