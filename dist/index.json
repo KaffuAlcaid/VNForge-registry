@@ -18,6 +18,14 @@
       ],
       "versions": [
         {
+          "version": "0.1.2",
+          "min_api": "1.0",
+          "download_url": "https://github.com/KaffuAlcaid/vnforge-psb-emote/releases/download/v0.1.2/psb-emote-v0.1.2.zip",
+          "sha256": "86005585661fcee57806782086cc0693872cc4f6c15483348ce775879aa5eff8",
+          "size": 33507388,
+          "changelog": "分开提取立绘与事件 CG，默认烘焙表情和状态，支持选择性仿射继承、引用遮罩与滤色等混合，保留可选原始部件导出。"
+        },
+        {
           "version": "0.1.1",
           "min_api": "1.0",
           "download_url": "https://github.com/KaffuAlcaid/vnforge-psb-emote/releases/download/v0.1.1/psb-emote-v0.1.1.zip",
