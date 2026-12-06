@@ -18,6 +18,14 @@
       ],
       "versions": [
         {
+          "version": "0.1.4",
+          "min_api": "1.0",
+          "download_url": "https://github.com/KaffuAlcaid/vnforge-psb-emote/releases/download/v0.1.4/psb-emote-v0.1.4.zip",
+          "sha256": "0c481e94318e82aae5ac9f6bdcde7644359a43693e8b088564c03c6f43f00a72",
+          "size": 33506620,
+          "changelog": "按节点树前序处理同深度部件叠加，修复部分模型裙摆等前层部件被下半身遮挡问题，对齐原生播放器绘制顺序。"
+        },
+        {
           "version": "0.1.3",
           "min_api": "1.0",
           "download_url": "https://github.com/KaffuAlcaid/vnforge-psb-emote/releases/download/v0.1.3/psb-emote-v0.1.3.zip",
